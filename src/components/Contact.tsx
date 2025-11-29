@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Mail, Phone, MapPin } from 'lucide-react';
+import { Mail, Phone, MapPin, Loader2 } from 'lucide-react';
 import { useToast } from "@/hooks/use-toast";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -21,11 +21,49 @@ const Contact = () => {
     setIsSubmitting(true);
 
     try {
-      // Get IP address (for demo purposes using a service)
-      const ipResponse = await fetch('https://api.ipify.org?format=json');
-      const { ip } = await ipResponse.json();
+      // Validate form data
+      if (!formData.name.trim() || !formData.email.trim() || !formData.message.trim()) {
+        toast({
+          title: "Validation Error",
+          description: "Please fill in all required fields.",
+          variant: "destructive",
+        });
+        setIsSubmitting(false);
+        return;
+      }
 
-      // Insert into Supabase without selecting
+      // Email validation
+      const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+      if (!emailRegex.test(formData.email)) {
+        toast({
+          title: "Invalid Email",
+          description: "Please enter a valid email address.",
+          variant: "destructive",
+        });
+        setIsSubmitting(false);
+        return;
+      }
+
+      let ip = 'unknown';
+
+      try {
+        // Get IP address with timeout
+        const ipController = new AbortController();
+        const ipTimeout = setTimeout(() => ipController.abort(), 5000);
+
+        const ipResponse = await fetch('https://api.ipify.org?format=json', {
+          signal: ipController.signal
+        });
+        clearTimeout(ipTimeout);
+
+        const ipData = await ipResponse.json();
+        ip = ipData.ip;
+      } catch (ipError) {
+        // Continue with unknown IP if fetch fails
+        console.warn('Failed to fetch IP address:', ipError);
+      }
+
+      // Insert into Supabase
       const { error: insertError } = await supabase
         .from('contact_messages')
         .insert([
@@ -36,31 +74,60 @@ const Contact = () => {
           }
         ]);
 
-      if (insertError) throw insertError;
+      if (insertError) {
+        console.error('Database insert error:', insertError);
+        throw new Error('Failed to save your message. Please try again.');
+      }
 
-      // Trigger email notification
-      const { error: notificationError } = await supabase.functions.invoke('contact-notification', {
-        body: { 
-          name: formData.name,
-          email: formData.email,
-          message: formData.message
-        },
-      });
+      // Trigger email notification (non-blocking)
+      try {
+        const { error: notificationError } = await supabase.functions.invoke('contact-notification', {
+          body: {
+            name: formData.name,
+            email: formData.email,
+            message: formData.message
+          },
+        });
 
-      if (notificationError) throw notificationError;
+        if (notificationError) {
+          console.warn('Email notification error:', notificationError);
+          // Don't throw - message is saved, notification is secondary
+        }
+      } catch (notificationError) {
+        console.warn('Email notification failed:', notificationError);
+        // Don't throw - message is saved
+      }
 
       toast({
-        title: "Message sent!",
+        title: "Message sent! ✓",
         description: "Thank you for your message. I'll get back to you soon.",
+        duration: 5000,
       });
 
+      // Reset form
       setFormData({ name: '', email: '', message: '' });
+
     } catch (error) {
       console.error('Error submitting form:', error);
+
+      let errorMessage = "There was a problem sending your message. Please try again.";
+
+      // Provide specific error messages
+      if (error instanceof Error) {
+        if (error.message.includes('network') || error.message.includes('fetch')) {
+          errorMessage = "Network error. Please check your internet connection and try again.";
+        } else if (error.message.includes('timeout')) {
+          errorMessage = "Request timed out. Please try again.";
+        } else if (error.message) {
+          errorMessage = error.message;
+        }
+      }
+
       toast({
-        title: "Error",
-        description: "There was a problem sending your message. Please try again.",
+        title: "Error sending message",
+        description: errorMessage,
         variant: "destructive",
+        duration: 7000,
       });
     } finally {
       setIsSubmitting(false);
@@ -167,7 +234,14 @@ const Contact = () => {
             </div>
 
             <Button type="submit" className="w-full" disabled={isSubmitting}>
-              {isSubmitting ? "Sending..." : "Send Message"}
+              {isSubmitting ? (
+                <>
+                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                  Sending...
+                </>
+              ) : (
+                "Send Message"
+              )}
             </Button>
           </form>
         </div>
