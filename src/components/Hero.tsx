@@ -1,130 +1,11 @@
-import { useEffect, useRef } from 'react';
-// import * as THREE from 'three';
-// import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader';
+import { lazy, Suspense } from 'react';
 import { Download } from 'lucide-react';
 import portfolioData from '../data/portfolio.json';
 
+// Lazy load 3D scene for better performance
+const CustomScene3D = lazy(() => import('./CustomScene3D'));
+
 const Hero = () => {
-  const containerRef = useRef<HTMLDivElement>(null);
-  // const sceneRef = useRef<THREE.Scene | null>(null);
-  // const cameraRef = useRef<THREE.PerspectiveCamera | null>(null);
-  // const rendererRef = useRef<THREE.WebGLRenderer | null>(null);
-  // const modelRef = useRef<THREE.Group | null>(null);
-  // const isDragging = useRef(true);
-  // const previousMousePosition = useRef({ x: 0, y: 0 });
-
-  // useEffect(() => {
-  //   if (!containerRef.current) return;
-
-  //   // Scene setup
-  //   sceneRef.current = new THREE.Scene();
-  //   cameraRef.current = new THREE.PerspectiveCamera(
-  //     75,
-  //     containerRef.current.clientWidth / containerRef.current.clientHeight,
-  //     0.1,
-  //     1000
-  //   );
-  //   rendererRef.current = new THREE.WebGLRenderer({ 
-  //     alpha: true, 
-  //     antialias: true,
-  //     powerPreference: "high-performance"
-  //   });
-
-  //   const container = containerRef.current;
-  //   const scene = sceneRef.current;
-  //   const camera = cameraRef.current;
-  //   const renderer = rendererRef.current;
-
-  //   renderer.setSize(container.clientWidth, container.clientHeight);
-  //   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-  //   container.appendChild(renderer.domElement);
-
-  //   // Load GLB model
-  //   const loader = new GLTFLoader();
-  //   loader.load('/src/data/modelwithanimation.glb', (gltf) => {
-  //     modelRef.current = gltf.scene;
-  //     scene.add(modelRef.current);
-  //   });
-
-  //   // Softer lighting setup
-  //   const ambientLight = new THREE.AmbientLight(0xF2FCE2, 0.6); // Soft green ambient light
-  //   scene.add(ambientLight);
-
-  //   const directionalLight = new THREE.DirectionalLight(0xFEF7CD, 0.8); // Soft yellow direct light
-  //   directionalLight.position.set(2, 2, 2);
-  //   scene.add(directionalLight);
-
-  //   camera.position.z = 4;
-
-  //   // Smoother mouse controls with easing
-  //   const handleMouseDown = (event: MouseEvent) => {
-  //     isDragging.current = true;
-  //     previousMousePosition.current = {
-  //       x: event.clientX,
-  //       y: event.clientY,
-  //     };
-  //   };
-
-  //   const handleMouseMove = (event: MouseEvent) => {
-  //     if (!isDragging.current || !modelRef.current) return;
-
-  //     const deltaMove = {
-  //       x: (event.clientX - previousMousePosition.current.x) * 0.003, // Reduced sensitivity
-  //       y: (event.clientY - previousMousePosition.current.y) * 0.003,
-  //     };
-
-  //     // Smooth rotation with easing
-  //     modelRef.current.rotation.y += deltaMove.x;
-  //     modelRef.current.rotation.x += deltaMove.y;
-
-  //     previousMousePosition.current = {
-  //       x: event.clientX,
-  //       y: event.clientY,
-  //     };
-  //   };
-
-  //   const handleMouseUp = () => {
-  //     isDragging.current = false;
-  //   };
-
-  //   container.addEventListener('mousedown', handleMouseDown);
-  //   window.addEventListener('mousemove', handleMouseMove);
-  //   window.addEventListener('mouseup', handleMouseUp);
-
-  //   // Smooth animation
-  //   const animate = () => {
-  //     requestAnimationFrame(animate);
-
-  //     if (modelRef.current && !isDragging.current) {
-  //       // Slower, more gentle rotation
-  //       modelRef.current.rotation.y += 0.0005;
-  //     }
-
-  //     renderer.render(scene, camera);
-  //   };
-
-  //   animate();
-
-  //   const handleResize = () => {
-  //     if (!container || !camera || !renderer) return;
-      
-  //     camera.aspect = container.clientWidth / container.clientHeight;
-  //     camera.updateProjectionMatrix();
-  //     renderer.setSize(container.clientWidth, container.clientHeight);
-  //     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-  //   };
-
-  //   window.addEventListener('resize', handleResize);
-
-  //   return () => {
-  //     window.removeEventListener('resize', handleResize);
-  //     window.removeEventListener('mousemove', handleMouseMove);
-  //     window.removeEventListener('mouseup', handleMouseUp);
-  //     container.removeEventListener('mousedown', handleMouseDown);
-  //     container.removeChild(renderer.domElement);
-  //   };
-  // }, []);
-
   return (
     <section id="home" className="relative min-h-screen flex items-center bg-gradient-to-b from-wildflower-green/10 to-wildflower-purple/10 dark:from-wildflower-dark dark:to-black px-4 sm:px-6">
       <div className="container mx-auto">
@@ -162,13 +43,21 @@ const Hero = () => {
             </div>
           </div>
           
-          {/* Image Column */}
+          {/* 3D Scene Column */}
           <div className="order-1 lg:order-2 w-full">
-            <div 
-              ref={containerRef} 
-              className="h-[300px] sm:h-[400px] w-full max-w-[500px] mx-auto"
-            >
-              <img src="/your-image.png" alt="Hero Image" className="w-full h-full object-cover" />
+            <div className="h-[400px] sm:h-[500px] lg:h-[600px] w-full">
+              <Suspense
+                fallback={
+                  <div className="w-full h-full flex items-center justify-center bg-gradient-to-br from-wildflower-purple/20 to-wildflower-green/20 dark:from-wildflower-purple/10 dark:to-wildflower-green/10 rounded-xl">
+                    <div className="text-center">
+                      <div className="inline-block animate-spin rounded-full h-12 w-12 border-4 border-wildflower-purple border-t-transparent mb-4"></div>
+                      <p className="text-wildflower-dark/70 dark:text-wildflower-light/70">Loading 3D Scene...</p>
+                    </div>
+                  </div>
+                }
+              >
+                <CustomScene3D className="rounded-xl" />
+              </Suspense>
             </div>
           </div>
         </div>
